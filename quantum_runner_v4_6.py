@@ -134,8 +134,8 @@ def run_epoch(model, loader, criterion, optimizer=None):
 
 def select_device(name: str) -> torch.device:
     name = name.lower()
-    if name == "cuda" and torch.cuda.is_available():
-        return torch.device("cuda")
+    if name == "cuda:1" and torch.cuda.is_available():
+        return torch.device("cuda:1")
     if name == "mps" and torch.backends.mps.is_available():  # type: ignore[attr-defined]
         return torch.device("mps")
     return torch.device("cpu")
@@ -147,7 +147,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--quantum-script", default="Quantum_path_v4.6.py", help="Path to Quantum_path_v4.6.py.")
     parser.add_argument("--cache-dir", default="dataset/cache_v4_6_pairs", help="Directory with cached pair npz files.")
     parser.add_argument("--output-root", default="outputs/v4_6_checkpoints", help="Root directory for run artifacts.")
-    parser.add_argument("--device", default="cpu", choices=["cpu", "cuda", "mps"], help="Compute device (default cpu).")
+    parser.add_argument("--device", default="cuda:1", choices=["cpu", "cuda:1", "mps"], help="Compute device (default cpu).")
     parser.add_argument("--epochs", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--lr", type=float, default=2e-2)

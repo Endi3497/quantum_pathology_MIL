@@ -292,17 +292,17 @@ class QuantumWSIModel_V4_6(nn.Module):
 
         # Dual adapters (independent weights)
         self.adapter_local = nn.Sequential(
-            nn.Linear(uni_feat_dim, 128),
+            nn.Linear(uni_feat_dim, 64),
             nn.ReLU(),
-            nn.Dropout(0.1),
-            nn.Linear(128, 15),
+            nn.Dropout(0.5),
+            nn.Linear(64, 15),
             nn.Tanh(),
         )
         self.adapter_global = nn.Sequential(
-            nn.Linear(uni_feat_dim, 128),
+            nn.Linear(uni_feat_dim, 64),
             nn.ReLU(),
-            nn.Dropout(0.1),
-            nn.Linear(128, 15),
+            nn.Dropout(0.5),
+            nn.Linear(64, 15),
             nn.Tanh(),
         )
         self.internal_dim = 15

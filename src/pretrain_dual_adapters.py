@@ -19,6 +19,8 @@ from torch.utils.data import DataLoader, Dataset
 from tqdm import tqdm
 
 import importlib.util
+import random
+from sklearn.metrics import roc_auc_score
 
 
 def load_model_class(script_path: Path):
@@ -95,6 +97,15 @@ def parse_args():
     return ap.parse_args()
 
 
+def set_seed(seed: int) -> None:
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+
+
 def filter_valid_rows(rows):
     """Keep only rows where local/global features have matching patch_ids and 16 patches."""
     valid = []
@@ -144,6 +155,7 @@ def run_epoch(model, loader, criterion, optimizer=None):
     is_train = optimizer is not None
     model.train() if is_train else model.eval()
     total_loss, total_correct, total = 0.0, 0, 0
+    y_true_all, y_score_all = [], []
     torch.set_grad_enabled(is_train)
     progress = tqdm(loader, desc="train" if is_train else "eval", leave=False)
     for x, y in progress:
@@ -158,16 +170,28 @@ def run_epoch(model, loader, criterion, optimizer=None):
         preds = logits.argmax(dim=1)
         total_correct += (preds == y).sum().item()
         total += y.size(0)
+        # collect for AUROC
+        if logits.shape[1] == 2:
+            probs = torch.softmax(logits, dim=1)[:, 1].detach().cpu().numpy()
+            y_score_all.append(probs)
+            y_true_all.append(y.detach().cpu().numpy())
         if total:
             progress.set_postfix(loss=total_loss / total, acc=total_correct / total)
     torch.set_grad_enabled(True)
     avg_loss = total_loss / max(total, 1)
     acc = total_correct / max(total, 1)
-    return {"loss": avg_loss, "acc": acc, "n": total}
+    auc = None
+    if y_true_all and y_score_all:
+        y_true_flat = np.concatenate(y_true_all)
+        y_score_flat = np.concatenate(y_score_all)
+        if len(np.unique(y_true_flat)) >= 2:
+            auc = roc_auc_score(y_true_flat, y_score_flat)
+    return {"loss": avg_loss, "acc": acc, "auc": auc, "n": total}
 
 
 def main():
     args = parse_args()
+    set_seed(42)
     device = select_device(args.device)
     labels_path = Path(args.labels_csv)
     df = pd.read_csv(labels_path)
@@ -206,9 +230,11 @@ def main():
     for epoch in range(1, args.epochs + 1):
         train_metrics = run_epoch(pre_model, train_loader, criterion, optimizer)
         val_metrics = run_epoch(pre_model, val_loader, criterion, optimizer=None)
+        def fmt_auc(v):
+            return "nan" if v is None or (isinstance(v, float) and np.isnan(v)) else f"{v:.4f}"
         log(f"[Epoch {epoch}/{args.epochs}] "
-            f"train_loss={train_metrics['loss']:.4f} train_acc={train_metrics['acc']:.4f} "
-            f"val_loss={val_metrics['loss']:.4f} val_acc={val_metrics['acc']:.4f}")
+            f"train_loss={train_metrics['loss']:.4f} train_acc={train_metrics['acc']:.4f} train_auc={fmt_auc(train_metrics['auc'])} "
+            f"val_loss={val_metrics['loss']:.4f} val_acc={val_metrics['acc']:.4f} val_auc={fmt_auc(val_metrics['auc'])}")
         if val_metrics["loss"] < best_val - args.min_delta:
             best_val = val_metrics["loss"]
             best_epoch = epoch

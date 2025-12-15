@@ -49,7 +49,7 @@ def parse_args():
     ap.add_argument("--labels-csv", required=True, help="Processed labels CSV.")
     ap.add_argument("--adapter-path", required=True, help="Path to pretrained dual adapter weights (.pt).")
     ap.add_argument("--cache-dir", default="dataset/cache_v4_6_pairs", help="Where to save cached pairs.")
-    ap.add_argument("--device", default="cpu", choices=["cpu", "cuda", "mps"])
+    ap.add_argument("--device", default="cuda:1", choices=["cpu", "cuda:1", "mps"])
     ap.add_argument("--batch-size", type=int, default=32)
     ap.add_argument("--num-workers", type=int, default=0)
     ap.add_argument("--quantum-script", default="Quantum_path_v4.6.py", help="Path to Quantum_path_v4.6.py")
@@ -93,8 +93,8 @@ def filter_valid_rows(rows):
 
 def select_device(name: str) -> torch.device:
     name = name.lower()
-    if name == "cuda" and torch.cuda.is_available():
-        return torch.device("cuda")
+    if name == "cuda:1" and torch.cuda.is_available():
+        return torch.device("cuda:1")
     if name == "mps" and torch.backends.mps.is_available():  # type: ignore[attr-defined]
         return torch.device("mps")
     return torch.device("cpu")
